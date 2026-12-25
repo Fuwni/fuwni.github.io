@@ -100,7 +100,7 @@ const cov = (s, r = 8, sh) => `<i class="cov${sh === 'vinyl' ? ' vinyl' : ''}" s
 const eq = n => `<span class="eq" style="--c:${TR[S.tr].c}">${'<i></i>'.repeat(n)}</span>`;
 const sp = {w: new Spring(12), h: new Spring(12, 300, 22), r: new Spring(6, 322, 36), x: new Spring(0, 560, 38), y: new Spring(0, 560, 38), sx: new Spring(1, 420, 12, .002), sy: new Spring(1, 420, 12, .002), b: new Spring(0, 246, 17, .004)};
 const TABS = [['home', 'Главная'], ['music', 'Музыка'], ['weather', 'Погода'], ['timer', 'Таймер'], ['clip', 'Буфер'], ['notes', 'Заметки'], ['cal', 'Календарь'], ['sys', 'Система']];
-const PW = {home: 600, music: 660, weather: 660, timer: 600, clip: 600, notes: 600, cal: 600, sys: 640, drop: 520, cmd: 600};
+const PW = {home: 600, music: 640, weather: 640, timer: 600, clip: 600, notes: 600, cal: 600, sys: 640, drop: 520, cmd: 600};
 const hm = s => esc(s), dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], mins = s => { const [h, m] = s.split(':'); return h * 60 + +m; };
 const act3 = (a, t, c = '') => `<button class="act ${c}" data-a="${a}">${t}</button>`;
 const P = {

@@ -6,8 +6,8 @@ const s = {x: new Spring(0, 1500, 72), y: new Spring(0, 1500, 72), w: new Spring
 const gl = cv.getContext('webgl', {antialias: false, alpha: false});
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;
-uniform vec2 R,T,C,B,M,V;uniform float r,dep,lens,rain,frost,D;uniform sampler2D t;
-vec3 wall(vec2 p){float k=max(R.x/T.x,R.y/T.y);vec2 u=vec2((p.x-R.x*.5)/(T.x*k)+.5,p.y/(T.y*k));return texture2D(t,clamp(u,.002,.998)).rgb;}
+uniform vec2 R,T,C,B,M,V;uniform float r,dep,lens,rain,frost,D;uniform sampler2D t,q;
+vec3 wall(vec2 p){float k=max(R.x/T.x,R.y/T.y);vec2 u=vec2((p.x-R.x*.5)/(T.x*k)+.5,p.y/(T.y*k));vec4 k2=texture2D(q,clamp(p/R,.001,.999));return texture2D(t,clamp(u,.002,.998)).rgb*(1.-k2.a)+k2.rgb;}
 float sd(vec2 p){vec2 q=abs(p-C)-B+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float d=sd(p);vec3 c=wall(p);
@@ -32,20 +32,28 @@ try {
   if (!gl) throw 0;
   const pr = gl.createProgram(); for (const [k, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const h = gl.createShader(k); gl.shaderSource(h, src); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(h); gl.attachShader(pr, h); }
   gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0);
-  U = {}; for (const k of ['R', 'T', 'C', 'B', 'M', 'V', 'r', 'dep', 'lens', 'rain', 'frost', 'D']) U[k] = gl.getUniformLocation(pr, k);
+  U = {}; for (const k of ['R', 'T', 'C', 'B', 'M', 'V', 'r', 'dep', 'lens', 'rain', 'frost', 'D', 't', 'q']) U[k] = gl.getUniformLocation(pr, k);
 } catch { U = null; }
-const plain = () => { U = null; stage.classList.add('nogl'); cv.style.display = 'none'; dirty = true; };
+const plain = () => { U = null; stage.classList.remove('gl'); stage.classList.add('nogl'); cv.style.display = 'none'; dirty = true; };
 if (!U) plain();
+const box2 = $('#glass-t'), tc = document.createElement('canvas'); let words = null;
+const title = () => {
+  if (!U || !W) return; const x = tc.getContext('2d'), o = stage.getBoundingClientRect(); tc.width = cv.width; tc.height = cv.height; x.scale(D, D);
+  const r = document.createRange(); for (const e of box2.children) { const s = getComputedStyle(e), n = e.firstChild; x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; x.fillStyle = s.color; const up = x.measureText('Ж').fontBoundingBoxAscent; [...n.data].forEach((c, i) => { r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getBoundingClientRect(); if (c !== ' ' && b.width) x.fillText(c, b.x - o.x, b.y - o.y + up); }); }
+  gl.activeTexture(gl.TEXTURE1); if (!words) words = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, words); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(U.q, 1); gl.activeTexture(gl.TEXTURE0); dirty = true;
+};
+document.fonts?.ready.then(title);
 const wall = n => {
-  stage.style.backgroundImage = `url(${n}.webp)`; if (!U) return;
+  stage.dataset.w = n; stage.style.backgroundImage = `url(${n}.webp)`; if (!U) return; title();
   const i = new Image(); i.onload = () => { try { if (!tex) tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, i); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); tw = i.naturalWidth; th = i.naturalHeight; dirty = true; } catch { plain(); } }; i.src = `${n}.webp`;
 };
 const box = () => [Math.min(big ? 560 : 300, W - 40), big ? Math.min(250, H - 90) : 68, big ? 58 : 34];
 const size = () => { const [w, h, r] = box(); s.w.go(w); s.h.go(h, big ? .05 : 0); s.r.go(r); };
 const keep = () => { s.x.go(clamp(s.x.to, s.w.to / 2 + 6, W - s.w.to / 2 - 6)); s.y.go(clamp(s.y.to, s.h.to / 2 + 6, H - s.h.to / 2 - 6)); };
 new ResizeObserver(() => {
-  const fx = moved ? s.x.to / W : .5, fy = s.y.to / H, first = !W; W = stage.clientWidth; H = stage.clientHeight; D = Math.min(1.5, devicePixelRatio || 1); cv.width = W * D; cv.height = H * D;
-  const [w, h, r] = box(); if (first) { s.w.x = s.w.to = w; s.h.x = s.h.to = h; s.r.x = s.r.to = r; } size(); s.x.x = s.x.to = fx * W; s.y.x = s.y.to = moved ? fy * H : H * (W < 720 ? .26 : .42); keep(); dirty = true;
+  const fx = moved ? s.x.to / W : .5, fy = s.y.to / H, first = !W; W = stage.clientWidth; H = stage.clientHeight; D = Math.min(1.5, devicePixelRatio || 1); D = Math.min(D, Math.sqrt(3.2e6 / (W * H))); cv.width = W * D; cv.height = H * D; title();
+  const [w, h, r] = box(); if (first) { s.w.x = s.w.to = w; s.h.x = s.h.to = h; s.r.x = s.r.to = r; } size(); s.x.x = s.x.to = fx * W; s.y.x = s.y.to = moved ? fy * H : H * (W < 720 ? .5 : .56); keep(); dirty = true;
 }).observe(stage);
 const live = calm ? 0 : 1;
 const draw = () => {
@@ -54,7 +62,7 @@ const draw = () => {
   over.style.width = w + 'px'; over.style.height = h + 'px'; over.style.borderRadius = r + 'px'; over.style.transform = `translate3d(${x - w / 2}px,${y - h / 2}px,0)`;
   if (!U || !tex) return; const b = stage.getBoundingClientRect(); gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.T, tw, th); gl.uniform2f(U.C, x * D, y * D); gl.uniform2f(U.B, w / 2 * D, h / 2 * D); gl.uniform2f(U.M, (mouse.x - b.x) * D, (mouse.y - b.y) * D); gl.uniform2f(U.V, s.x.v * live, s.y.v * live);
-  gl.uniform1f(U.r, r * D); gl.uniform1f(U.dep, Math.min(K.depth, h / 2) * D); gl.uniform1f(U.lens, K.lens); gl.uniform1f(U.rain, K.rain); gl.uniform1f(U.frost, K.frost * 26 * D); gl.uniform1f(U.D, D); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('on');
+  gl.uniform1f(U.r, r * D); gl.uniform1f(U.dep, Math.min(K.depth, h / 2) * D); gl.uniform1f(U.lens, K.lens); gl.uniform1f(U.rain, K.rain); gl.uniform1f(U.frost, K.frost * 26 * D); gl.uniform1f(U.D, D); gl.drawArrays(gl.TRIANGLES, 0, 3); cv.classList.add('on'); stage.classList.add('gl');
 };
 let mx = 0, my = 0, top = 0;
 watch(stage); mount(over);
@@ -72,5 +80,5 @@ over.addEventListener('pointerup', end); over.addEventListener('pointercancel', 
 over.addEventListener('keydown', e => { const d = {ArrowLeft: [-60, 0], ArrowRight: [60, 0], ArrowUp: [0, -50], ArrowDown: [0, 50]}[e.key]; if (d) { e.preventDefault(); moved = true; s.x.k = s.y.k = 170; s.x.c = s.y.c = 15; s.x.go(s.x.to + d[0]); s.y.go(s.y.to + d[1]); keep(); } if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 for (const [id, k, m] of [['depth', 'depth', 1], ['lens', 'lens', 100], ['rain', 'rain', 100], ['frost', 'frost', 100]]) { const e = $('#k-' + id), f = () => { K[k] = e.value / m; e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min) * 100 + '%'); dirty = true; }; e.addEventListener('input', f); f(); }
 $('#walls').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of $('#walls').children) x.setAttribute('aria-pressed', x === b); wall(b.dataset.w); });
-wall('waves');
+wall('w-isle');
 }

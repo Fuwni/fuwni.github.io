@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), two = n => String(n).pad
 const VW = () => document.documentElement.clientWidth;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, REPO = 'Fuwni/dynamic-island-windows';
-const now = new Date(), winter = now.getMonth() === 11 || now.getMonth() === 0 && now.getDate() < 15;
+const now = new Date();
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('atoll-' + k)); localStorage.setItem('atoll-' + k, JSON.stringify(v)); } catch { return null; } };
 
 const I = {
@@ -40,6 +40,21 @@ class Spring {
     this.x = to + e * (x0 * C + (v0 + a * x0) / d * S); this.v = e * (v0 * C - (a * v0 + w * w * x0) / d * S);
   }
 }
+/* плавный спуск: колесо, палец или клавиша его прерывают */
+let ride = 0;
+const glide = (el, mid) => {
+  const id = ++ride, goal = () => { const b = el.getBoundingClientRect(); return clamp(b.top + scrollY - (mid ? (innerHeight - b.height) / 2 : parseFloat(getComputedStyle(el).scrollMarginTop) + 56), 0, document.documentElement.scrollHeight - innerHeight); };
+  const run = (from, T) => { let t0 = 0; const f = t => { if (id !== ride) return; t0 ||= t; const p = Math.min(1, (t - t0) / T), e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; scrollTo(0, from + (goal() - from) * e); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+  const d = goal() - scrollY; if (Math.abs(d) < 2) return;
+  if (!calm) return run(scrollY, clamp(560 + Math.abs(d) * .08, 640, 1500));
+  const m = $('main'); m.animate({opacity: [1, 0]}, {duration: 160, fill: 'forwards'}).finished.then(a => { const y = goal() - Math.sign(d) * Math.min(90, Math.abs(d)); scrollTo(0, y); run(y, 420); m.animate({opacity: [0, 1]}, 320); a.cancel(); });
+};
+const rideTo = (y, T) => { const id = ++ride, from = scrollY; if (calm) return scrollTo(0, y); let t0 = 0; const f = t => { if (id !== ride) return; t0 ||= t; const p = Math.min(1, (t - t0) / T); scrollTo(0, from + (y - from) * (p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2)); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(e, () => ride++, {passive: true, capture: true});
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#"]'), to = a && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && document.getElementById(a.hash.slice(1)); if (!to) return;
+  e.preventDefault(); AtollSite.reveal(to.id); try { history.replaceState(null, '', a.hash); } catch {} glide(to); to.tabIndex = -1; to.focus({preventScroll: true});
+});
 const jobs = []; let last = 0;
 const loop = t => { const dt = Math.min(.1, (t - last) / 1000); last = t; for (const j of jobs) j(dt, t / 1000); requestAnimationFrame(loop); };
 const seen = new Map(), eye = new IntersectionObserver(l => l.forEach(e => seen.set(e.target, e.isIntersecting)), {rootMargin: '80px'});
@@ -50,7 +65,7 @@ addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY;
 const toast = s => { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
 
 /* персонажи на холстах: рисуются только видимые */
-const petsOn = []; let hats = winter;
+const petsOn = []; const hats = false;
 const mount = (root, o = {}) => $$('canvas[data-pet]', root).map(c => {
   const p = new Pets.Pet(c.dataset.pet), r = Math.min(2.5, devicePixelRatio || 1), w = c.offsetWidth || +c.getAttribute('width') / 2, h = c.offsetHeight || +c.getAttribute('height') / 2;
   c.width = w * r; c.height = h * r; const s = Math.min(w / (o.pad ? 38 : 31), h / (o.pad ? 33 : 24)) * r, it = {c, p, x: c.getContext('2d'), s, ox: (c.width - 30 * s) / 2, oy: c.height - (o.pad ? 24.5 : 23) * s, ...o};
@@ -81,7 +96,7 @@ const clock = (sec) => { const d = new Date(); return `${two(d.getHours())}:${tw
 const wrap = $('#wrap'), isle = $('#isle'), pill = $('#pill'), panel = $('#panel'), head = $('#head'), pages = $('#pages'), bubble = $('#bubble'), strip = $('#strip'), nav = $('#nav');
 const TR = [
   {t: 'Прибой', a: 'Северный берег', len: 204, bg: 'c1.webp', c: '#7fc4de', l: ['Волна считает камни', 'Маяк молчит с утра', 'Останься до прилива', 'Нам некуда пора']},
-  {t: 'Огни в заливе', a: 'Тихий эфир', len: 178, bg: 'c2.webp', c: '#e59ad0', l: ['Вода темнее неба', 'И окна как костры', 'Плывём не зная, где мы', 'И хорошо вдвоём']},
+  {t: 'Огни в заливе', a: 'Тихий эфир', len: 178, bg: 'c2.webp', c: '#7fe0ee', l: ['Вода темнее неба', 'И окна как костры', 'Плывём не зная, где мы', 'И хорошо вдвоём']},
   {t: 'Песок', a: 'Долгая дорога', len: 231, bg: 'c3.webp', c: '#ff9a5c', l: ['Следы заносит к ночи', 'Идём за тенью вслед', 'Чем дальше, тем короче', 'И тише наш рассвет']}
 ];
 const FF = {seg: 'var(--ui)', Georgia: 'Georgia,"Noto Serif",serif', Consolas: 'Consolas,ui-monospace,monospace', Impact: 'Impact,"Arial Narrow",sans-serif'};
@@ -89,8 +104,7 @@ const SKIN = {
   'Обычный': {font: 'seg', col: '#fff', bg: '#000', bw: 0, bc: '', rim: 'rgba(255,140,80,.75)', r: 1, cov: 'round', pet: 'fox', right: 'weather', sec: 0},
   'Работа': {font: 'Consolas', col: '#d7e3ea', bg: '#0a0d10', bw: 1.5, bc: '#46525b', rim: 'transparent', r: .5, cov: 'square', pet: 'robot', right: 'battery', sec: 1},
   'Игра': {font: 'Impact', col: '#8cf56b', bg: '#000', bw: 2, bc: '#8cf56b', rim: 'transparent', r: .3, cov: 'square', pet: 'alien', right: 'fps', sec: 0},
-  'Вечер': {font: 'Georgia', col: '#ffd9b0', bg: '#2a1c3d', bw: 0, bc: '', rim: 'rgba(255,170,110,.8)', r: 1, cov: 'vinyl', pet: 'moon', right: 'weather', sec: 0},
-  'Праздник': {font: 'seg', col: '#fff', bg: '#0d3320', bw: 2.5, bc: '#e5383b', rim: 'transparent', r: 1, cov: 'circle', pet: 'santa', right: 'weather', sec: 0}
+  'Вечер': {font: 'Georgia', col: '#ffd9b0', bg: '#2a1c3d', bw: 0, bc: '', rim: 'rgba(255,170,110,.8)', r: 1, cov: 'vinyl', pet: 'moon', right: 'weather', sec: 0}
 };
 const S = {open: false, away: false, page: 'home', play: false, tr: 0, pos: 64, vol: 70, acts: [], msg: null, mic: false, dnd: 0, out: 'Колонки', hid: false, tm: null, mode: 'pomo', sw: 0, swRun: false, rec: 0, clipTab: 'hist', txt: 'Ghbdtn! Rfr ltkf?', q: '', file: 'отчёт.docx', shelf: ['отчёт.docx', 'закат.png'],
   clips: [['https://t.me/atollisland', '10:57'], ['Встречаемся в 19:00 у входа в парк', '10:52'], ['#1E8FB4', '10:43']], notes: store('notes') || ['Купить плед и термос'], rem: [{at: Date.now() + 25 * 6e4, s: 'Созвон с командой'}, {at: new Date().setHours(33, 0, 0, 0), s: 'Забрать посылку'}],
@@ -169,13 +183,13 @@ const drawPill = () => {
   if (b) { bubble.innerHTML = b === 'music' ? eq(3) : b === 'rec' ? '<i class="dot" style="width:12px;height:12px;border-radius:50%;background:#ff453a"></i>' : '<span id="b-num" style="display:flex"></span>'; bubble.hidden = false; sp.b.go(1); } else sp.b.go(0);
   eqs(); fit();
 };
-let eqL = []; const eqs = () => { eqL = $$('.eq i', wrap); };
+let eqL = []; const eqs = () => { eqL = [...$$('.eq i', wrap), ...$$('#mc .eq i')]; };
 const setOpen = (o, page) => {
   clearTimeout(tShut); clearTimeout(tOpen); if (S.hid && o) unhide(); if (page) S.page = page;
   const was = S.open; S.open = o; S.oy = scrollY; isle.classList.toggle('open', o); pill.setAttribute('aria-expanded', o); panel.inert = !o; pill.tabIndex = o ? -1 : 0;
   if (o) { drawHead(); drawPage(was); } else if (!TABS.some(t => t[0] === S.page)) S.page = 'home';
   if (was !== o && !calm) { sp.sx.v += o ? .6 : -.8; sp.sy.v += o ? -.6 : .8; }
-  if (!o) fit();
+  if (!o) fit(); if (was !== o) document.dispatchEvent(new Event('isle'));
 };
 const show = page => { setOpen(true, page); if (page === 'weather' && !S.w.live) weather('Мале', true); const i = !matchMedia('(pointer:coarse)').matches && $('.page input[type=text]', panel); if (i && page === 'cmd') i.focus({preventScroll: true}); };
 const act = (k, on) => { S.acts = S.acts.filter(a => a !== k); if (on) S.acts.unshift(k); drawPill(); };
@@ -194,7 +208,7 @@ const copy = s => { clip(s); const p = navigator.clipboard?.writeText(s), n = s.
 const message = () => { if (S.dnd) { toast('Включён режим "Не беспокоить", сообщение не всплывёт'); return; }
   const land = () => { sp.sy.v -= 2.2; sp.sx.v += 1.6; flash('#37aee2'); card('А', '#2a9fd8', 'Аня', 'Скинь ссылку на этот остров'); }; if (calm) return land();
   const d = document.createElement('i'); d.className = 'dropfall'; wrap.append(d); d.animate([{transform: 'none'}, {transform: 'translateY(46px) scale(.8,1.3)'}], {duration: 260, easing: 'cubic-bezier(.5,0,.9,.6)'}).finished.then(() => { d.remove(); land(); }); };
-const jump = m => { setOpen(false); setTool(m); $('#poster').scrollIntoView({block: 'center'}); };
+const jump = m => { setOpen(false); AtollSite.reveal('tools'); setTool(m); glide($('#poster'), 1); };
 const TX = [s => s.split(' ').map(w => { const m = w.match(/^(.*?)([!?.,:;)]*)$/); return (fix(m[1]) ?? flip(m[1])) + m[2]; }).join(' '), s => s.toUpperCase(), s => s.toLowerCase(), s => s.toLowerCase().replace(/(^|[.!?]\s+)(\S)/g, (_, a, b) => a + b.toUpperCase()),
   s => [...s].map(c => { const i = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'.indexOf(c.toLowerCase()); if (i < 0) return c; const t = 'a,b,v,g,d,e,yo,zh,z,i,y,k,l,m,n,o,p,r,s,t,u,f,kh,ts,ch,sh,shch,,y,,e,yu,ya'.split(',')[i]; return c === c.toLowerCase() ? t : t.charAt(0).toUpperCase() + t.slice(1); }).join(''), s => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), s => btoa(String.fromCharCode(...new TextEncoder().encode(s)))];
 const ACT = {
@@ -259,9 +273,7 @@ addEventListener('pointerdown', e => { if (S.open && S.away && !wrap.contains(e.
 addEventListener('keydown', e => { if (e.key === 'Escape' && S.open) { setOpen(false); pill.focus({preventScroll: true}); } if (S.open && head.contains(e.target) && /^Arrow(Left|Right)$/.test(e.key)) { const i = TABS.findIndex(t => t[0] === S.page), n = (i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length; ACT.tab(TABS[n][0]); $$('[role=tab]', head)[n].focus(); } });
 const onScroll = () => {
   const y = scrollY; nav.classList.toggle('on', y > 40);
-  if (y <= 40) { if (S.away) { S.away = false; if (!S.open && !S.hid) setOpen(true, S.page); } }
-  else if (!S.away) { S.away = true; if (!typingIn()) setOpen(false); }
-  else if (S.open && !S.over && !typingIn() && Math.abs(y - S.oy) > 90) setOpen(false);
+  if (S.open && !S.over && !typingIn() && Math.abs(y - S.oy) > 90) setOpen(false);
 };
 addEventListener('scroll', onScroll, {passive: true});
 let drag = null, moved = 0;
@@ -295,7 +307,7 @@ const throwFile = btn => {
 };
 const ev = $('#ev');
 ev.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const k = b.dataset.do; if (S.hid) unhide(); if (S.open) setOpen(false);
+  const b = e.target.closest('button'); if (!b) return; const k = b.dataset.do; S.msg = null; if (S.hid) unhide(); if (S.open) setOpen(false);
   if (k === 'music') play(!S.play); if (k === 'msg') message(); if (k === 'timer') { S.mode = 'timer'; startT(15); } if (k === 'mic') mic(); if (k === 'file') throwFile(b); if (k === 'cmd') { S.q = 'таймер 25'; show('cmd'); $('#cmd')?.select(); }
 });
 
@@ -342,31 +354,43 @@ const fix = w => {
 };
 const flip = w => [...w].map(c => K1.includes(c) ? K2[K1.indexOf(c)] : K2.includes(c) ? K1[K2.indexOf(c)] : c).join('');
 const typer = $('#typer'), undoB = $('#undo'); let undo = null, typing = 0;
+const fl = $('#flip'), turn = (w, r, tail) => {
+  if (calm || typer.scrollWidth > typer.clientWidth) return; const v = typer.value, i = v.length - r.length - tail.length - 1;
+  fl.innerHTML = esc(v.slice(0, i)) + [...r].map((c, j) => `<i style="--i:${j}"><u>${esc(w[j])}</u><b>${esc(c)}</b></i>`).join('') + esc(tail); for (const e of $$('i', fl)) { const [a, b] = [...e.children].map(q => q.getBoundingClientRect().width + 'px'); e.style.setProperty('--a', a); e.style.setProperty('--b', b); }
+  typer.classList.add('tr');
+  clearTimeout(fl.t); fl.t = setTimeout(still, 640 + r.length * 55);
+}, still = () => { clearTimeout(fl.t); typer.classList.remove('tr'); fl.textContent = ''; };
 const check = () => {
   const v = typer.value; if (!/\s$/.test(v)) return; const m = v.trimEnd().match(/(\S+)$/); if (!m) return;
   let w = m[1], tail = '', r = fix(w); if (!r) { const q = w.match(/^(.*?)([!?.,:;)]+)$/); if (q && q[1]) { r = fix(q[1]); w = q[1]; tail = q[2]; } } if (!r) return;
-  typer.value = v.trimEnd().slice(0, -m[1].length) + r + tail + ' '; undo = {v, w}; undoB.hidden = false; if (S.open) setOpen(false);
+  typer.value = v.trimEnd().slice(0, -m[1].length) + r + tail + ' '; undo = {v, w}; undoB.hidden = false; turn(w, r, tail); if (S.open) setOpen(false);
   say(`<b>${/[а-яё]/i.test(r) ? 'RU' : 'EN'}</b><span class="mid">${esc(r)}</span>`, clamp(120 + r.length * 10, 170, 320), 0, 3200);
 };
-const back = () => { if (!undo) return; typer.value = undo.v; never.add(undo.w.toLowerCase()); undo = null; undoB.hidden = true; info('text', 'Больше не исправляю'); };
-typer.addEventListener('input', () => { typing++; check(); }); undoB.addEventListener('click', e => { e.stopPropagation(); back(); });
+const back = () => { if (!undo) return; still(); typer.value = undo.v; never.add(undo.w.toLowerCase()); undo = null; undoB.hidden = true; info('text', 'Больше не исправляю'); };
+typer.addEventListener('input', () => { typing++; still(); check(); }); undoB.addEventListener('click', e => { e.stopPropagation(); back(); });
 typer.addEventListener('keydown', e => { if (e.key === 'Pause' || e.key === 'Escape') { e.preventDefault(); back(); } });
-$('#samples').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b || b === undoB) return; const id = ++typing; never.clear(); undoB.hidden = true; typer.value = ''; for (const c of b.textContent + ' ') { if (id !== typing) return; typer.value += c; check(); await new Promise(r => setTimeout(r, calm ? 0 : c === ' ' ? 420 : 85)); } });
+$('#samples').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b || b === undoB) return; const id = ++typing; never.clear(); undoB.hidden = true; typer.value = ''; still(); for (const c of b.textContent + ' ') { if (id !== typing) return; typer.value += c; check(); await new Promise(r => setTimeout(r, calm ? 0 : c === ' ' ? 420 : 85)); } });
 
 /* ================= внешний вид ================= */
 const of = $('#outfits'), tu = $('#tune'), zoo = $('#zoo');
 of.innerHTML = Object.entries(SKIN).map(([n, k]) => `<button data-o="${n}" aria-pressed="${n === 'Обычный'}"><span class="of" style='background:${k.bg};color:${k.col};font-family:${FF[k.font]};border-radius:${22 * k.r}px;box-shadow:inset 0 0 0 ${k.bw || 1}px ${k.bc || 'rgba(255,255,255,.16)'}'><canvas data-pet="${k.pet}" width="68" height="50"></canvas><span data-clock>${clock()}</span><small>${right(k)}</small></span>${n}</button>`).join(''); mount(of, {hat: () => false});
 const T3 = [['Часы', 'font', [['seg', 'Обычные'], ['Georgia', 'Georgia'], ['Consolas', 'Consolas'], ['Impact', 'Impact']]], ['Форма', 'r', [[1, 'Капсула'], [.5, 'Мягкая'], [.15, 'Строгая']]], ['Обложка', 'cov', [['round', 'Скруглённая'], ['circle', 'Круг'], ['vinyl', 'Пластинка']]], ['Рамка', 'bc', ['', '#7fc4de', '#ff8a3d', '#8cf56b', '#e5383b']]];
 const drawTune = () => { tu.innerHTML = T3.map(([n, k, L]) => `<div role="group" aria-label="${n}"><span>${n}</span>${L.map(o => k === 'bc' ? `<button class="c" data-k="bc" data-v="${o}" aria-pressed="${K.bc === o}" aria-label="${o ? 'Рамка ' + o : 'Без рамки'}" style="--c:${o || '#000'}"></button>` : `<button class="o" data-k="${k}" data-v="${o[0]}" aria-pressed="${K[k] === o[0]}"${k === 'font' ? ` style='font-family:${FF[o[0]]}'` : ''}>${o[1]}</button>`).join('')}</div>`).join(''); };
-const redress = () => { if (S.hid) unhide(); if (S.open) setOpen(false); S.msg = null; head.dataset.p = ''; drawPill(); if (!calm) { sp.sx.v += .8; sp.sy.v -= .8; } drawTune(); $$('button', zoo).forEach(b => b.setAttribute('aria-pressed', b.dataset.k === K.pet)); };
+const mc = $('#mc'), macro = $('#macro'), drawMacro = pop => {
+  const m = S.acts[0] === 'music', u = mc.offsetHeight / 42;
+  mc.style.cssText = `background:${K.bg};color:${K.col};font-family:${FF[K.font]};border-radius:${mc.offsetHeight / 2 * K.r}px;box-shadow:inset 0 0 0 ${K.bw * u}px ${K.bc || 'transparent'},0 ${u * 6}px ${u * 22}px rgba(0,0,0,.6)`; macro.style.setProperty('--mr', K.rim === 'transparent' ? K.bc || '#5b6a75' : K.rim);
+  mc.innerHTML = m ? `${cov(28 * u, 7 * u, K.cov)}<span class="mid">${TR[S.tr].t}</span>${eq(5)}` : `<canvas data-pet="${K.pet}"></canvas><span data-clock${K.sec ? '="s"' : ''}>${clock(K.sec)}</span><small>${right(K)}</small>`; mount(mc, {mood: petMood}); eqs();
+  if (pop && !calm) mc.animate([{transform: 'scale(1.035,.9)'}, {transform: 'scale(.985,1.05)', offset: .4}, {transform: 'none'}], {duration: 460, easing: 'cubic-bezier(.2,.8,.3,1)'});
+};
+macro.addEventListener('pointermove', e => { const b = mc.getBoundingClientRect(); mc.style.setProperty('--mx', (e.clientX - b.x) / b.width * 100 + '%'); }, {passive: true}); addEventListener('resize', () => drawMacro()); drawMacro();
+const redress = () => { if (S.hid) unhide(); if (S.open) setOpen(false); S.msg = null; head.dataset.p = ''; drawPill(); if (!calm) { sp.sx.v += .8; sp.sy.v -= .8; } drawTune(); drawMacro(1); $$('button', zoo).forEach(b => b.setAttribute('aria-pressed', b.dataset.k === K.pet)); };
 of.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; K = {...SKIN[b.dataset.o]}; $$('button', of).forEach(x => x.setAttribute('aria-pressed', x === b)); redress(); });
 tu.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const {k, v} = b.dataset; K[k] = k === 'r' ? +v : v; if (k === 'bc') K.bw = v ? 2 : 0; if (k === 'cov' && !S.play) play(true); if (k !== 'cov' && S.acts[0] === 'music') play(false); redress(); $(`[data-k="${k}"][data-v="${v}"]`, tu)?.focus({preventScroll: true}); });
 let mood = 'Idle';
-zoo.innerHTML = Pets.ALL.map(([k, n]) => `<button data-k="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === K.pet}"><canvas data-pet="${k}" width="208" height="174"></canvas></button>`).join('');
+zoo.innerHTML = Pets.ALL.filter(q => !/santa|reindeer|elf/.test(q[0])).map(([k, n]) => `<button data-k="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === K.pet}"><canvas data-pet="${k}" width="208" height="174"></canvas></button>`).join('');
 const zs = mount(zoo, {pad: 1, mood: () => mood});
 $$('button', zoo).forEach((b, i) => b.addEventListener('click', () => { zs[i].p.emote(); K.pet = b.dataset.k; if (S.acts[0] === 'music') play(false); redress(); say(`<canvas data-pet="${K.pet}" width="68" height="50"></canvas><span class="mid">${b.title}</span>`, clamp(120 + b.title.length * 10, 180, 300)); }));
-const hb = $('#hats'); hb.setAttribute('aria-pressed', hats);
-$('#moods').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b === hb) { hats = !hats; hb.setAttribute('aria-pressed', hats); return; } mood = b.dataset.m; $$('[data-m]', $('#moods')).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('#moods').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; mood = b.dataset.m; $$('[data-m]', $('#moods')).forEach(x => x.setAttribute('aria-pressed', x === b)); });
 drawTune();
 
 /* ================= виджеты ================= */
@@ -388,7 +412,7 @@ board.addEventListener('click', e => {
   const el = e.target.closest('.wid'); if (!el) return; const L = $$('.wid', board), a = L.map(x => x.getBoundingClientRect()), w = WS[el.dataset.i], top = board.getBoundingClientRect().top; w.i = (w.i + 1) % w.z.length; fill(w, el); weq = $$('.eq i', board); if (calm) return;
   const d = board.getBoundingClientRect().top - top; L.forEach((x, i) => { const b = x.getBoundingClientRect(), p = a[i]; if (p.left !== b.left || p.top !== b.top - d || p.width !== b.width || p.height !== b.height) x.animate([{transformOrigin: '0 0', transform: `translate(${(p.left - b.left) / zk}px,${(p.top - b.top + d) / zk}px) scale(${p.width / b.width},${p.height / b.height})`}, {transformOrigin: '0 0', transform: 'none'}], {duration: 520, easing: 'cubic-bezier(.25,1.25,.4,1)'}); });
 });
-let weq = $$('.eq i', board); const zoomB = () => { const cols = VW() <= 720 ? 470 : 950; zk = Math.min(1.22, (VW() <= 720 ? VW() - 40 : board.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(board.parentElement).paddingLeft)) / cols); board.style.setProperty('--z', zk); }; zoomB(); addEventListener('resize', zoomB);
+let weq = $$('.eq i', board); const zoomB = () => { const cols = VW() <= 720 ? 470 : 950; zk = Math.min(1.6, (board.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(board.parentElement).paddingLeft)) / cols); board.style.setProperty('--z', zk); }; zoomB(); addEventListener('resize', zoomB);
 watch(board); jobs.push((d, t) => { if (!vis(board) || calm) return; weq.forEach((e, i) => e.style.transform = `scaleY(${.15 + .8 * clamp(beat(t + i * .09) * (.6 + .4 * Math.sin(t * 7 + i * 1.7)), 0, 1)})`); });
 setInterval(() => $('#w-sec')?.setAttribute('transform', `rotate(${new Date().getSeconds() * 6} 50 50)`), 1000);
 
@@ -407,7 +431,7 @@ const setTool = t => {
   $('#tool-p').textContent = t === 'color' ? 'Проведите по картинке. Клик скопирует цвет точки.' : 'Обведите надпись на афише мышью или нажмите на строку.';
   if (t === 'text') { const l = $$('.ptext p', poster); grab((w, p) => p === l[2] || p === l[3]); } else { const r = poster.getBoundingClientRect(); pickAt(r.left + r.width * .6, r.top + r.height * .3); }
 };
-im.onload = () => { const c = document.createElement('canvas'); c.width = 1800; c.height = 1012; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, 1800, 1012); try { x.getImageData(0, 0, 1, 1); px = x; } catch {} if (tool === 'color') setTool('color'); }; im.src = 'city.webp';
+im.onload = () => { const c = document.createElement('canvas'); c.width = 1800; c.height = 1012; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, 1800, 1012); try { x.getImageData(0, 0, 1, 1); px = x; } catch {} if (tool === 'color') setTool('color'); }; im.src = 'w-fire.webp';
 $('#tool').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.t); });
 poster.addEventListener('pointerdown', e => { if (tool === 'color') return pickAt(e.clientX, e.clientY); const p = e.target.closest('p'); if (e.pointerType !== 'mouse') { od = {tap: p}; return; } od = {x: e.clientX, y: e.clientY, r: poster.getBoundingClientRect(), p}; poster.setPointerCapture(e.pointerId); });
 poster.addEventListener('pointermove', e => { if (tool === 'color') return pickAt(e.clientX, e.clientY); if (!od || !od.r) return; const {r} = od, x = clamp(e.clientX, r.left, r.right), y = clamp(e.clientY, r.top, r.bottom), a = {l: Math.min(od.x, x), t: Math.min(od.y, y), R: Math.max(od.x, x), b: Math.max(od.y, y)}; od.a = a; sel.style.cssText = `display:block;left:${a.l - r.left}px;top:${a.t - r.top}px;width:${a.R - a.l}px;height:${a.b - a.t}px`; grab(w => { const q = w.getBoundingClientRect(), W = Math.min(q.right, a.R) - Math.max(q.left, a.l), H = Math.min(q.bottom, a.b) - Math.max(q.top, a.t); return W > 0 && H > 0 && W * H > q.width * q.height * .4; }); });
@@ -429,19 +453,19 @@ const F = {
   'ИИ': [['Чат с Claude, Gemini, DeepSeek и ещё шестью нейросетями'], ['Запросы Claude Code и Codex: разрешить или запретить прямо на острове'], ['Персонаж печатает, пока вы пишете в чат']]
 };
 const list = $('#list'), find = $('#find'), small = matchMedia('(max-width:720px)'); small.addEventListener('change', () => drawList());
-const drawList = () => { const q = find.value.trim().toLowerCase().replace(/ё/g, 'е'), H = Object.entries(F).map(([g, L]) => { const M = L.filter(([t]) => !q || (g + ' ' + t).toLowerCase().replace(/ё/g, 'е').includes(q)); return M.length ? `<details${q || !small.matches ? ' open' : ''}><summary>${g}</summary><ul>${M.map(([t, h]) => `<li>${!h ? t : h[0] === '#' ? `<a href="${h}">${t}</a>` : `<button data-tab="${h.slice(1)}">${t}</button>`}</li>`).join('')}</ul></details>` : ''; }).join(''); list.innerHTML = H; $('#none').hidden = !!H; };
+const drawList = () => { const q = find.value.trim().toLowerCase().replace(/ё/g, 'е'), H = Object.entries(F).map(([g, L]) => { const M = L.filter(([t]) => !q || (g + ' ' + t).toLowerCase().replace(/ё/g, 'е').includes(q)); return M.length ? `<details${q ? ' open' : ''}><summary>${g}</summary><ul>${M.map(([t, h]) => `<li>${!h ? t : h[0] === '#' ? `<a href="${h}">${t}</a>` : `<button data-tab="${h.slice(1)}">${t}</button>`}</li>`).join('')}</ul></details>` : ''; }).join(''); list.innerHTML = H; $('#none').hidden = !!H; };
 find.addEventListener('input', drawList); drawList();
 list.addEventListener('click', e => { const k = e.target.closest('[data-tab]')?.dataset.tab; if (!k) return; if (k === 'text' || k === 'shelf') S.clipTab = k; else if (k === 'clip') S.clipTab = 'hist'; if (k === 'drop') S.file = 'отчёт.docx'; show(k === 'text' || k === 'shelf' ? 'clip' : k); });
 
 /* ================= Atoll Lite ================= */
-const cov1 = s => wcov(s, 'c2.webp'), lt = $('#lt'), scene = $('#lt-scene'), L = {m: 'music', play: true, pos: 85, vol: 45, tm: {left: 1498, run: true}, files: [['отчёт.docx', '#2f7ddb'], ['закат.png', '#ff7a45'], ['видео.mp4', '#7a5af5']]}; let ltT;
+const cov1 = s => wcov(s, 'c2.webp'), lt = $('#lt'), scene = $('.lt-pin'), L = {m: 'music', play: true, pos: 85, vol: 45, tm: {left: 1498, run: true}, files: [['отчёт.docx', '#2f7ddb'], ['закат.png', '#ff7a45'], ['видео.mp4', '#7a5af5']]}; let ltT;
 const mini = (h, w, H = 44, ms) => { lt.className = 'lt'; lt.style.setProperty('--w', w + 'px'); lt.style.setProperty('--h', H + 'px'); lt.style.setProperty('--r', H / 2 + 'px'); lt.innerHTML = `<button class="lt-c" data-l="open" aria-label="Открыть остров Lite">${h}</button>`; clearTimeout(ltT); if (ms) ltT = setTimeout(() => ltShow(ms[1]), ms[0]); };
 const full = (h, warm) => { const w = Math.min(480, scene.clientWidth - 20); lt.className = 'lt' + (warm ? ' warm' : ''); lt.innerHTML = `<div class="lt-p">${h}</div>`; lt.style.setProperty('--w', w + 'px'); lt.style.setProperty('--h', lt.firstChild.offsetHeight + 'px'); lt.style.setProperty('--r', '38px'); clearTimeout(ltT); };
-const ltEq = '<span class="eq" style="--c:#f0a3cf"><i></i><i></i><i></i><i></i></span>', b = (l, i, n, c = '') => `<button class="${c}" data-l="${l}" aria-label="${n}">${ic(i)}</button>`;
+const ltEq = '<span class="eq" style="--c:#7fe0ee"><i></i><i></i><i></i><i></i></span>', b = (l, i, n, c = '') => `<button class="${c}" data-l="${l}" aria-label="${n}">${ic(i)}</button>`;
 const ltNav = m => `<div class="lt-n">${[['home', 'Главная'], ['timer', 'Таймер'], ['tray', 'Лоток ' + L.files.length]].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === m}">${n}</button>`).join('')}<span class="xs">${ic('bat')}80%</span></div>`;
 const LV = {
   mini: () => mini(`${cov1(28)}<span class="mid" data-clock>${clock()}</span>${ltEq}`, 250),
-  music: () => full(`<div class="lt-m">${cov1(84).replace('"cov"', '"cov lt-cv"')}<div><b>${TR[1].t}</b><span>${TR[1].a}</span></div>${ltEq}</div><div class="bar"><span id="lt-a">${mmss(L.pos)}</span><input type="range" id="lt-pos" min="0" max="${TR[1].len}" value="${L.pos | 0}" aria-label="Перемотка" style="--on:#f0a3cf;--v:${L.pos / TR[1].len * 100}%"><span id="lt-e">-${mmss(TR[1].len - L.pos)}</span></div><div class="lt-k">${b('vol', 'spk', 'Громкость', 's')}<i></i>${b('rw', 'rw', 'Назад')}${b('pp', L.play ? 'pz' : 'pl', 'Играть или пауза', 'p')}${b('ff', 'ff', 'Дальше')}<i></i>${b('tray', 'tray', 'Лоток', 's')}</div>`, 1),
+  music: () => full(`<div class="lt-m">${cov1(84).replace('"cov"', '"cov lt-cv"')}<div><b>${TR[1].t}</b><span>${TR[1].a}</span></div>${ltEq}</div><div class="bar"><span id="lt-a">${mmss(L.pos)}</span><input type="range" id="lt-pos" min="0" max="${TR[1].len}" value="${L.pos | 0}" aria-label="Перемотка" style="--on:#7fe0ee;--v:${L.pos / TR[1].len * 100}%"><span id="lt-e">-${mmss(TR[1].len - L.pos)}</span></div><div class="lt-k">${b('vol', 'spk', 'Громкость', 's')}<i></i>${b('rw', 'rw', 'Назад')}${b('pp', L.play ? 'pz' : 'pl', 'Играть или пауза', 'p')}${b('ff', 'ff', 'Дальше')}<i></i>${b('tray', 'tray', 'Лоток', 's')}</div>`, 1),
   home: () => { const d = new Date(), m = new Date(d - ((d.getDay() + 6) % 7) * 864e5); full(`${ltNav('home')}<div class="lt-h"><big data-clock>${clock()}</big><div class="wk">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<span>${x}</span>`).join('')}${Array.from({length: 7}, (_, i) => { const x = new Date(+m + i * 864e5); return `<b class="${x.toDateString() === d.toDateString() ? 'td' : ''}">${x.getDate()}</b>`; }).join('')}</div></div><div class="lt-e"><i>${ic('cal')}</i><div>Планёрка команды<small>через 25 мин</small></div><button data-l="join">Войти</button></div>`); },
   timer: () => full(`${ltNav('timer')}<div class="lt-h"><div><big id="lt-n">${mmss(L.tm.left)}</big><small style="display:block;color:var(--soft);font-weight:400">Таймер</small></div><div class="lt-b"><button class="w" data-l="add">+1 мин</button><button class="o" data-l="tp" aria-label="Пауза или дальше">${ic(L.tm.run ? 'pz' : 'pl')}</button><button data-l="ts" aria-label="Сбросить таймер">${ic('stop')}</button></div></div>`),
   tray: () => full(`${ltNav('tray')}<div class="lt-f">${L.files.map(([n, c]) => `<span>${fsvg(n, c)}${n}</span>`).join('')}${L.files.length < 5 ? '<button data-l="put">Положить<br>файл</button>' : ''}</div>`),
@@ -461,24 +485,23 @@ watch(scene); jobs.push((dt, t) => { if (!vis(scene)) return; if (L.play) { L.po
 setInterval(() => { if (!vis(scene)) return; const r = $('#lt-pos'), n = $('#lt-n'); if (n) n.textContent = mmss(L.tm.left); if (r && !r.matches(':active')) { r.value = L.pos; r.style.setProperty('--v', L.pos / TR[1].len * 100 + '%'); $('#lt-a').textContent = mmss(L.pos); $('#lt-e').textContent = '-' + mmss(TR[1].len - L.pos); } }, 500);
 let sw0 = 0; new ResizeObserver(() => { if (scene.clientWidth !== sw0) { sw0 = scene.clientWidth; ltShow(L.m); } }).observe(scene);
 
-/* ================= установка ================= */
-const phone = /Android|iPhone|iPad|Mobile/.test(navigator.userAgent); if (phone) { $('#onphone').hidden = false; const h = $('.hero [data-get=setup]'); h.removeAttribute('data-get'); h.href = '#install'; h.textContent = 'Отправить ссылку на ПК'; h.nextElementSibling.textContent = 'Atoll ставится на Windows'; h.addEventListener('click', e => { e.preventDefault(); $('#send').click(); }); }
-$('#send').addEventListener('click', async () => { const u = location.href.split('#')[0]; if (navigator.share) try { await navigator.share({title: 'Atoll для Windows', url: u}); return; } catch (e) { if (e.name === 'AbortError') return; } copy(u); });
-$('#ss-more').onclick = () => { $('#ss-2').hidden = $('#ss-run').hidden = false; $('#ss-more').hidden = true; $('#ss-cap').textContent = 'Теперь видна кнопка "Выполнить в любом случае". Её и нажимайте.'; };
-$('#ss-run').onclick = () => { $('#ss-cap').textContent = 'Верно. В настоящем окне после этого начнётся установка.'; }; $('#ss-no').onclick = () => { $('#ss-cap').textContent = 'Эта кнопка закроет окно, и установка не начнётся.'; };
-const put = (k, v) => $$(`[data-v=${k}]`).forEach(e => e.textContent = v);
-const gh = async (path, key) => { try { const c = JSON.parse(sessionStorage.getItem(key)); if (c) return c; } catch {} const r = await fetch('https://api.github.com/repos/' + REPO + path); if (!r.ok) throw 0; return r.json(); };
-gh('/releases/latest', 'rel').then(j => {
-  const d = j.a ? j : {v: j.tag_name.replace(/^v/, ''), at: j.published_at, a: j.assets.map(a => [a.name, a.size, a.browser_download_url])}; try { sessionStorage.setItem('rel', JSON.stringify(d)); } catch {}
-  const f = q => d.a.find(a => q.test(a[0])), s = f(/setup\.exe$/i), z = f(/\.zip$/i); if (!s) return;
-  put('ver', d.v); put('size', Math.round(s[1] / 1e6) + ' МБ'); put('date', new Date(d.at).toLocaleDateString('ru', {day: 'numeric', month: 'long', year: 'numeric'}).replace(' г.', '')); $$('[data-get=setup]').forEach(a => a.href = s[2]); if (z) $$('[data-get=zip]').forEach(a => a.href = z[2]);
-}).catch(() => {});
-gh('', 'repo').then(j => { const n = j.n || j.stargazers_count; if (n) { put('stars', n.toLocaleString('ru')); try { sessionStorage.setItem('repo', JSON.stringify({n})); } catch {} } }).catch(() => {});
 $$('[data-date]').forEach(e => e.textContent = dt({weekday: 'long', day: 'numeric', month: 'long'})); $$('[data-clock]').forEach(e => e.textContent = clock(e.dataset.clock));
 
+/* ленту вкладок можно тащить мышью */
+const st = $('#shots'), sx = new Spring(0, 120, 21); let sg = null, slide = false;
+st.addEventListener('dragstart', e => e.preventDefault());
+st.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button || e.offsetY > st.clientHeight) return; slide = false; sg = {x: e.clientX, l: st.scrollLeft, v: 0, t: e.timeStamp, px: e.clientX}; st.setPointerCapture(e.pointerId); st.classList.add('drag'); });
+st.addEventListener('pointermove', e => { if (!sg) return; const q = Math.max(1, e.timeStamp - sg.t); sg.v = sg.v * .6 + (sg.px - e.clientX) / q * 400; sg.px = e.clientX; sg.t = e.timeStamp; st.scrollLeft = sg.l + sg.x - e.clientX; });
+const letGo = e => {
+  if (!sg) return; const v = e.timeStamp - sg.t > 90 ? 0 : sg.v, far = st.scrollWidth - st.clientWidth, base = st.firstElementChild.offsetLeft, to = clamp(st.scrollLeft + v * .32, 0, far); st.classList.remove('drag');
+  const stops = [...$$('figure', st).map(f => Math.min(far, f.offsetLeft - base)), far]; if (Math.abs(sg.x - sg.px) > 4) { sx.x = st.scrollLeft; sx.v = v; sx.go(stops.reduce((a, b) => Math.abs(b - to) < Math.abs(a - to) ? b : a)); if (calm) st.scrollLeft = sx.to; else slide = true; } sg = null;
+};
+st.addEventListener('pointerup', letGo); st.addEventListener('pointercancel', letGo); st.addEventListener('wheel', () => slide = false, {passive: true});
+jobs.push(d => { if (!slide) return; sx.step(d); st.scrollLeft = sx.x; if (sx.still) slide = false; });
+
 /* запуск */
-window.AtollSite = {Spring, jobs, vis, watch, mount, calm, mouse, clamp};
-S.away = scrollY > 40; drawPill(); setOpen(false); onScroll();
-setTimeout(() => { if (!S.away && !S.open) setOpen(true); }, calm ? 0 : 380);
+window.AtollSite = {ride: rideTo, openIsle: () => setOpen(true, 'home'), play, message, reveal: () => {}, Spring, jobs, vis, watch, mount, calm, mouse, clamp, ic, hats: () => hats, mood: () => mood,
+  state: () => ({K, TR: TR[S.tr], clock: clock(), play: S.play}), setPet: k => $(`[data-k="${k}"]`, zoo).click(), tap: k => ({play: () => play(!S.play), next: () => track(1), prev: () => track(-1)})[k]()};
+S.away = true; drawPill(); setOpen(false); onScroll();
 requestAnimationFrame(t => { last = t; loop(t); });
 }
